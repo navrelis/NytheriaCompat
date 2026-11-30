@@ -13,6 +13,10 @@ comes directly after it. The script `tools/licence/add-change-notices.py` (Pytho
 finds the modified files with git and refreshes these notices; `--check` only reports files whose notice is missing or
 out of date.
 
+## Nytheria Compat 1.0.5 (2026-11-30)
+
+The client no longer builds a `BlockSnapshot` (block state and saved block entity data) when it predicts a block change, such as breaking or placing a block. Nothing read it: Kilt never finished the code that should keep it, and those unused parts were removed in 1.0.0. Nothing else changed.
+
 ## Nytheria Compat 1.0.4 (2026-11-22)
 
 Small patch
