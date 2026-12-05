@@ -13,6 +13,10 @@ comes directly after it. The script `tools/licence/add-change-notices.py` (Pytho
 finds the modified files with git and refreshes these notices; `--check` only reports files whose notice is missing or
 out of date.
 
+## Nytheria Compat 1.0.6 (2026-12-01)
+
+The remapped mod jars are now the same file on every PC (tested on Windows with Java 21 from three vendors), so servers that check files can recognise them. Their entries were written in the order in which the threads finished, with the time stamps of the original jar and compressed. Now they are sorted by name and stored uncompressed with a fixed time (`RemappedJarWriter`), and the names in a remapped refmap are sorted. The content of the classes and resources did not change. The jars take more space and are created again once on the next start (`REMAPPER_VERSION` 258).
+
 ## Nytheria Compat 1.0.5 (2026-11-30)
 
 The client no longer builds a `BlockSnapshot` (block state and saved block entity data) when it predicts a block change, such as breaking or placing a block. Nothing read it: Kilt never finished the code that should keep it, and those unused parts were removed in 1.0.0. Nothing else changed.

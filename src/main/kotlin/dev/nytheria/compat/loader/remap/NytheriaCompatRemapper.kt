@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-01; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -55,6 +55,7 @@ import java.io.File
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Consumer
 import java.util.jar.JarEntry
 import java.util.jar.JarFile
@@ -67,7 +68,7 @@ object NytheriaCompatRemapper {
     // Keeps track of the remapper changes, so every time I update the remapper,
     // it remaps all the mods following the remapper changes.
     // this can update by like 12 versions in 1 update, so don't worry too much about it.
-    const val REMAPPER_VERSION = 257
+    const val REMAPPER_VERSION = 258
     const val MC_MAPPED_JAR_VERSION = 10
 
     // Nytheria Compat JVM flags
@@ -333,7 +334,11 @@ object NytheriaCompatRemapper {
             // Make a temporary file, so if any errors occur in remapping, we don't end up with a broken state.
             val tempModifiedJarFile = modifiedJarFile.resolveSibling("${modifiedJarFile.name}.tmp")
             val jar = withContext(Dispatchers.IO) { JarFile(file.toFile()) }
-            val jarOutputStream = withContext(Dispatchers.IO) { JarOutputStream(tempModifiedJarFile.outputStream(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) }
+
+            // Nytheria Compat: the new jar is written in one go at the end, see RemappedJarWriter. Changed entries are kept until then,
+            //  all others are read from the mod jar while writing.
+            val changedEntries = ConcurrentHashMap<String, ByteArray>()
+            val unchangedEntries = HashMap<String, JarEntry>()
 
             val entryToClassNodes = Object2ReferenceMaps.synchronize(Object2ReferenceOpenHashMap<JarEntry, ClassNode>())
             // val classesToProcess = entryToClassNodes.values.intersect(NytheriaCompatHelper.getForgeClassNodes().toSet()).toList()
@@ -398,9 +403,7 @@ object NytheriaCompatRemapper {
                             val data = jar.getInputStream(entry).use { remapper.transform(entry.name, it) }
 
                             if (data != null) {
-                                jarOutputStream.putNextEntry(entry)
-                                jarOutputStream.write(data)
-                                jarOutputStream.closeEntry()
+                                changedEntries[entry.name] = data
                             }
 
                             return@collect
@@ -448,9 +451,7 @@ object NytheriaCompatRemapper {
                         entryToClassNodes[entry] = classNode
                     } else {
                         // Otherwise, add the entry directly if everything's already been processed.
-                        jarOutputStream.putNextEntry(entry)
-                        jar.getInputStream(entry).use { it.copyTo(jarOutputStream) }
-                        jarOutputStream.closeEntry()
+                        unchangedEntries[entry.name] = entry
                     }
                 }
             }
@@ -506,11 +507,7 @@ object NytheriaCompatRemapper {
                         val writer = ClassWriter(Opcodes.ASM9)
                         remappedNode.accept(writer)
 
-                        synchronized(jarOutputStream) {
-                            jarOutputStream.putNextEntry(entry)
-                            jarOutputStream.write(writer.toByteArray())
-                            jarOutputStream.closeEntry()
-                        }
+                        changedEntries[entry.name] = writer.toByteArray()
                     } catch (e: Throwable) {
                         throw RuntimeException("Failed to remap ${entry.name}", e)
                     }
@@ -524,15 +521,15 @@ object NytheriaCompatRemapper {
             // If for whatever reason the refmap remapping missed something, we need to remap it immediately.
             MixinRemapper.remapUnmappedRefmaps(mixinRefmaps.values, enhancedRemapper)
 
-            // Now, let's write the refmap JSONs
+            // Now, let's write the refmap JSONs. Mixin looks everything up by name, so the order doesn't matter to it.
             for ((entry, refmap) in mixinRefmaps) {
                 val json = JsonObject()
 
                 // First, write the mappings directly.
                 val mappings = JsonObject()
-                for ((mixinClass, nameMappings) in refmap.mappings) {
+                for ((mixinClass, nameMappings) in refmap.mappings.toSortedMap()) {
                     val classMapping = JsonObject()
-                    for ((named, obfuscated) in nameMappings) {
+                    for ((named, obfuscated) in nameMappings.toSortedMap()) {
                         classMapping.addProperty(named, obfuscated)
                     }
 
@@ -546,13 +543,15 @@ object NytheriaCompatRemapper {
 
                 json.add("data", dataMap)
 
-                jarOutputStream.putNextEntry(entry)
-                jarOutputStream.write(gson.toJson(json).toByteArray(Charsets.UTF_8))
-                jarOutputStream.closeEntry()
+                changedEntries[entry.name] = gson.toJson(json).toByteArray(Charsets.UTF_8)
             }
 
-
-            jarOutputStream.close()
+            withContext(Dispatchers.IO) {
+                val output = tempModifiedJarFile.outputStream(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE).buffered()
+                RemappedJarWriter.write(output, changedEntries.keys + unchangedEntries.keys) { name ->
+                    changedEntries[name] ?: jar.getInputStream(unchangedEntries[name]).use { it.readAllBytes() }
+                }
+            }
             jar.close()
 
             if (exception.suppressed.isNotEmpty())
