@@ -13,6 +13,14 @@ comes directly after it. The script `tools/licence/add-change-notices.py` (Pytho
 finds the modified files with git and refreshes these notices; `--check` only reports files whose notice is missing or
 out of date.
 
+## Nytheria Compat 1.0.7 (2026-12-05)
+
+The online update check is gone: `VersionChecker` no longer connects to the internet, and every result stays `PENDING`.
+
+The jar bundles fewer libraries and shrinks from 26.9 MB to 11.3 MB. Removed, because nothing in Nytheria Compat or the four supported mods uses them: Apache commons-codec (Minecraft brings its own), jline-reader and terminalconsoleappender. mergetool is now only its `api` jar (the `net.neoforged.api.distmarker` classes, the only part that is used). AsmFabricLoader is the 2.2.0 release from Maven Central instead of a 2.1.1 snapshot build (same classes), also inside Knit Loader. MixinSquared comes from its official maven instead of JitPack (same files).
+
+The nested Porting Lib module jars (Fabricators of Create, LGPL-2.1) are modified: each is repacked without the copy of MixinExtras 0.5.0-rc.2 it nested, and the `jars` list in its `fabric.mod.json` no longer names that copy. Everything else in these jars is unchanged. Fabric Loader (0.19.3 and later) ships a newer MixinExtras, which is the one that was loaded already. The repacking is done at build time by `stripPortingLibMixinExtras` in `build.gradle.kts`.
+
 ## Nytheria Compat 1.0.6 (2026-12-01)
 
 The remapped mod jars are now the same file on every PC (tested on Windows with Java 21 from three vendors), so servers that check files can recognise them. Their entries were written in the order in which the threads finished, with the time stamps of the original jar and compressed. Now they are sorted by name and stored uncompressed with a fixed time (`RemappedJarWriter`), and the names in a remapped refmap are sorted. The content of the classes and resources did not change. The jars take more space and are created again once on the next start (`REMAPPER_VERSION` 258).

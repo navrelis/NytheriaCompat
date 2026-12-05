@@ -1,3 +1,8 @@
+/*
+ * Changed by the Nytheria Compat project on 2026-12-05; see docs/CHANGES.md.
+ * Based on Knit Loader by KiltMC (see VENDORED.md). Licensed under the MIT licence (loader/LICENSE).
+ */
+
 plugins {
     kotlin("jvm")
     id("com.gradleup.shadow") version "9.4.2"
@@ -30,7 +35,6 @@ allprojects {
         mavenCentral()
         maven("https://maven.fabricmc.net")
         maven("https://maven.bawnorton.com/releases")
-        maven("https://maven.florianreuth.de/snapshots")
     }
 
     java {

@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-05; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -80,6 +80,8 @@ loom {
     }
 }
 
+val portingLibs = listOf("base", "blocks", "brewing", "chunk_loading", "common", "config", "core", "data", "entity", "fluids", "gametest", "gui_utils", "item_abilities", "items", "level_events", "loot", "mixin_extensions", "model_loader", "models", "registry", "render_types", "resources", "tags", "transfer")
+
 // Fabric-ASM with a neutral mod ID (see rebrandFabricAsm at the end of this file). Declared before allprojects, which uses it.
 val nytheriaCompatFabricAsmJar: File by lazy { rebrandFabricAsm() }
 
@@ -112,12 +114,16 @@ allprojects {
             name = "devOS Maven"
         }
 
-        maven("https://maven.florianreuth.de/snapshots") {
-            name = "AsmFabricLoader"
-        }
-
         maven("https://mvn.devos.one/snapshots/") {
             name = "devOS Maven (Snapshots)"
+        }
+
+        // MixinSquared's own maven (same artifact as the JitPack build, used before JitPack)
+        maven("https://maven.bawnorton.com/releases") {
+            name = "Bawnorton"
+            content {
+                includeGroup("com.github.bawnorton.mixinsquared")
+            }
         }
 
         maven("https://jitpack.io/") {
@@ -260,9 +266,9 @@ val relocateCichlid = tasks.register<ShadowJar>("relocateCichlid") {
 
 dependencies {
     // Forge Reimplementations
-    val portingLibs = listOf("base", "blocks", "brewing", "chunk_loading", "common", "config", "core", "data", "entity", "fluids", "gametest", "gui_utils", "item_abilities", "items", "level_events", "loot", "mixin_extensions", "model_loader", "models", "registry", "render_types", "resources", "tags", "transfer")
+    // Nested without their own MixinExtras copy, see stripPortingLibMixinExtras at the end of this file
     portingLibs.forEach { lib ->
-        modApi(include("io.github.fabricators_of_create.Porting-Lib:$lib:${property("porting_lib_version")}")!!)
+        modApi("io.github.fabricators_of_create.Porting-Lib:$lib:${property("porting_lib_version")}")
     }
 
     // JiJ'd into main JAR alone
@@ -291,14 +297,9 @@ dependencies {
         exclude("org.ow2.asm")
     })
     implementation(include("net.jodah:typetools:0.6.3")!!)
-    implementation(include("net.neoforged:mergetool:2.0.0") {
+    implementation(include("net.neoforged:mergetool:2.0.0:api") {
         exclude("org.ow2.asm")
     })
-    implementation(include("org.jline:jline-reader:3.12.+")!!)
-    implementation(include("net.minecrell:terminalconsoleappender:1.3.0")!!)
-
-    // I don't know where the fuck these libraries come from, but some NeoForge mods depend on them annoyingly, but I can't
-    // find them in any of Neo's buildscripts at all.
 
     // Remapping SRG to Intermediary
     implementation(include("xyz.bluspring:srgutils:${property("srgutils_version")}")!!)
@@ -342,8 +343,6 @@ dependencies {
 
     // apparently I need this for Nullable to exist
     implementation("com.google.code.findbugs:jsr305:3.0.2")
-
-    implementation(include("commons-codec:commons-codec:1.15")!!)
 
     // Compatibility layers
     listOf("fabric-compats", "forge-config-api").forEach { layer ->
@@ -427,6 +426,7 @@ tasks {
 
     remapJar {
         nestedJars.from(nytheriaCompatFabricAsmJar)
+        nestedJars.from(portingLibs.map { stripPortingLibMixinExtras(it) })
     }
 
     processResources {
@@ -638,6 +638,54 @@ fun rebrandFabricAsm(): File {
                 name = name.replace("assets/$oldId/", "assets/$newId/")
 
                 zos.putNextEntry(ZipEntry(name).apply { time = entry.time })
+                zos.write(bytes)
+                zos.closeEntry()
+            }
+        }
+    }
+    stampFile.writeText(stamp)
+    return out
+}
+
+// Every Porting Lib module jar nests its own copy of MixinExtras (0.5.0-rc.2), 24 identical copies in all. Fabric Loader
+// (0.19.3: 0.5.4, 0.19.5: 0.5.5) already ships a newer MixinExtras under the same mod ID "mixinextras", and Fabric Loader
+// keeps only the newest version, so these copies are never loaded. They are baked into each jar file (not a Gradle
+// dependency), so exclude() cannot drop them: the module jars are copied without them and nested by remapJar instead of
+// include(). Everything else, classes and the rest of fabric.mod.json included, is unchanged.
+
+fun stripPortingLibMixinExtras(lib: String): File {
+    val version = rootProject.property("porting_lib_version") as String
+    val revision = 1 // bump when the rewrite below changes
+
+    val source = rootProject.configurations.detachedConfiguration(
+        rootProject.dependencies.create("io.github.fabricators_of_create.Porting-Lib:$lib:$version")
+    ).apply { isTransitive = false }.singleFile
+
+    // Outside build/ so that "clean" in the same Gradle invocation cannot delete it after configuration.
+    val out = rootProject.file(".gradle/nytheria_compat/porting-lib/${source.name}")
+    val stampFile = File(out.parentFile, "${out.name}.stamp")
+    val stamp = "${source.name}:${source.length()}:$revision"
+    if (out.isFile && stampFile.isFile && stampFile.readText() == stamp)
+        return out
+
+    val mixinExtras = Regex("META-INF/jars/mixinextras-[^/]*\\.jar")
+    out.parentFile.mkdirs()
+    ZipFile(source).use { zip ->
+        ZipOutputStream(out.outputStream().buffered()).use { zos ->
+            for (entry in zip.entries().asSequence()) {
+                if (mixinExtras.matches(entry.name))
+                    continue
+                var bytes = if (entry.isDirectory) ByteArray(0) else zip.getInputStream(entry).use { it.readBytes() }
+
+                if (entry.name == "fabric.mod.json") {
+                    @Suppress("UNCHECKED_CAST")
+                    val json = groovy.json.JsonSlurper().parseText(bytes.toString(Charsets.UTF_8)) as MutableMap<String, Any?>
+                    val jars = (json["jars"] as List<*>?).orEmpty().filterNot { mixinExtras.matches((it as Map<*, *>)["file"] as String) }
+                    if (jars.isEmpty()) json.remove("jars") else json["jars"] = jars
+                    bytes = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)).toByteArray(Charsets.UTF_8)
+                }
+
+                zos.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
                 zos.write(bytes)
                 zos.closeEntry()
             }
