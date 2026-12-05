@@ -13,6 +13,24 @@ comes directly after it. The script `tools/licence/add-change-notices.py` (Pytho
 finds the modified files with git and refreshes these notices; `--check` only reports files whose notice is missing or
 out of date.
 
+## Nytheria Compat 1.0.8 (2026-12-05)
+
+AsmFabricLoader is no longer bundled, neither at the top level nor inside Knit Loader, and its own nested libraries Reflect and
+ClassTransform go with it. Nytheria Compat no longer uses `java.lang.instrument` and no longer changes Fabric Loader's class
+loader: the class path isolation of Fabric Loader stays as it is. What AsmFabricLoader was used for:
+- Mixin's `conformOverwriteVisibility` was forced on for every mixin config by rewriting a loaded Mixin class through
+  Instrumentation. `NytheriaCompatMixinModifier` (a Mixin extension) now sets the same config option before each mixin is
+  applied, so an `@Overwrite` that is less visible than its access-widened target is still upgraded instead of failing.
+- The two ClassTransform transforms are removed without replacement: `ConfigParserTransform` (recreating broken NeoForge
+  config files; Nytheria Compat's `ConfigTracker` already does this and never reaches the patched night-config method) and
+  `MixinInfoTransform` (only for the mod NightConfigFixes, which does not exist for Minecraft 1.21.1).
+- Knit Loader's early mod scan ran from an AsmFabricLoader entrypoint. Knit now declares a plain Fabric language adapter
+  (`KnitEarlierInitializer`, which creates no entrypoints) that makes the game libraries available with one call of
+  Fabric Loader's own `unlockClassPath` and then scans, at the same point of startup as before.
+
+
+CursedMixinExtensions 1.1.0 (CatCore, CC0-1.0) is built from its source in `vendor/CursedMixinExtensions` instead of being taken from JitPack (same classes, version and mod ID). No library comes from JitPack any more. The shaded copy of tiny-json (CichlidMC, MIT) is modified: the unused `TinyJson.fetch`/`fetchOrThrow` methods, which read JSON from a URL, are removed at build time (`relocateCichlid` in `build.gradle.kts`); the rest of the class is unchanged.
+
 ## Nytheria Compat 1.0.7 (2026-12-05)
 
 The online update check is gone: `VersionChecker` no longer connects to the internet, and every result stays `PENDING`.

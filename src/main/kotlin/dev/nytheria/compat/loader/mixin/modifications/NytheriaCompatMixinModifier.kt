@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-05; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -24,6 +24,13 @@ class NytheriaCompatMixinModifier : IExtension {
     }
 
     override fun preApply(context: ITargetClassContext) {
+        // Lets an @Overwrite that is less visible than its (access-widened) target be upgraded instead of failing,
+        // for every mixin config. Mixin runs this before the visibility check in MixinPreProcessorStandard.
+        TargetClassContextExtension.tryAs(context) { ext ->
+            for (mixinInfo in ext.mixins)
+                CONFORM_ACCESS_MODIFIERS.setBoolean(OVERWRITE_OPTIONS.get(mixinInfo.config), true)
+        }
+
         // Ignore classes that aren't modified
         if (!NytheriaCompatMixinModifications.MIXIN_CLASSES.contains(context.classInfo.name))
             return
@@ -90,5 +97,12 @@ class NytheriaCompatMixinModifier : IExtension {
     }
 
     override fun export(env: MixinEnvironment, name: String, force: Boolean, classNode: ClassNode) {
+    }
+
+    companion object {
+        private val OVERWRITE_OPTIONS = Class.forName("org.spongepowered.asm.mixin.transformer.MixinConfig")
+            .getDeclaredField("overwriteOptions").apply { isAccessible = true }
+        private val CONFORM_ACCESS_MODIFIERS = OVERWRITE_OPTIONS.type
+            .getDeclaredField("conformAccessModifiers").apply { isAccessible = true }
     }
 }

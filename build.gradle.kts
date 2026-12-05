@@ -85,6 +85,25 @@ val portingLibs = listOf("base", "blocks", "brewing", "chunk_loading", "common",
 // Fabric-ASM with a neutral mod ID (see rebrandFabricAsm at the end of this file). Declared before allprojects, which uses it.
 val nytheriaCompatFabricAsmJar: File by lazy { rebrandFabricAsm() }
 
+// CursedMixinExtensions 1.1.0 by CatCore (CC0-1.0), built from the source in vendor/CursedMixinExtensions instead of
+// the JitPack artefact. Same classes, version and mod ID (the one Loom generated for the JitPack jar) as before.
+// Declared before allprojects, which uses it.
+val cursedMixinExtensions: SourceSet = sourceSets.create("cursedMixinExtensions") {
+    java.setSrcDirs(listOf("vendor/CursedMixinExtensions/src/main/java"))
+    resources.setSrcDirs(listOf("vendor/CursedMixinExtensions/src/main/resources"))
+}
+dependencies { // compile only; at run time Fabric Loader provides Mixin and ASM
+    "cursedMixinExtensionsCompileOnly"("net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7")
+    "cursedMixinExtensionsCompileOnly"("org.ow2.asm:asm-tree:9.9")
+}
+tasks.named<JavaCompile>("compileCursedMixinExtensionsJava") { options.release.set(8) }
+val cursedMixinExtensionsJar = tasks.register<Jar>("cursedMixinExtensionsJar") {
+    from(cursedMixinExtensions.output)
+    from("vendor/CursedMixinExtensions/LICENSE.txt")
+    archiveFileName.set("CursedMixinExtensions-${rootProject.property("cursedmixinextensions_version")}.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("cursed-mixin-extensions"))
+}
+
 allprojects {
     apply(plugin = "java")
     apply(plugin = "org.jetbrains.kotlin.jvm")
@@ -118,16 +137,12 @@ allprojects {
             name = "devOS Maven (Snapshots)"
         }
 
-        // MixinSquared's own maven (same artifact as the JitPack build, used before JitPack)
+        // MixinSquared's own maven
         maven("https://maven.bawnorton.com/releases") {
             name = "Bawnorton"
             content {
                 includeGroup("com.github.bawnorton.mixinsquared")
             }
-        }
-
-        maven("https://jitpack.io/") {
-            name = "JitPack"
         }
 
         maven("https://maven.cafeteria.dev/releases/") {
@@ -238,17 +253,12 @@ allprojects {
             modImplementation ("prodRuntimeDep"("net.fabricmc.fabric-api:fabric-api:${rootProject.property("fabric_version")}")!!)
 
             // Cursed Fabric/Mixin stuff
-            implementation("com.github.FabricCompatibilityLayers.CursedMixinExtensions:CursedMixinExtensions:${rootProject.property("cursedmixinextensions_version")}") {
-                exclude("org.ow2.asm")
-            }
+            implementation(rootProject.files(cursedMixinExtensionsJar))
             // Fabric-ASM with a neutral mod ID, see rebrandFabricAsm at the end of this file
             modImplementation(files(nytheriaCompatFabricAsmJar))
             implementation(annotationProcessor("com.github.bawnorton.mixinsquared:mixinsquared-fabric:${rootProject.property("mixin_squared_version")}") {
                 exclude("org.ow2.asm")
             })
-            modApi("de.florianreuth:asmfabricloader:${property("asmfabricloader_version")}") {
-                exclude("org.ow2.asm")
-            }
         }
     }
 }
@@ -262,6 +272,35 @@ val relocateCichlid = tasks.register<ShadowJar>("relocateCichlid") {
     archiveClassifier.set("cichlid-libs")
 
     relocate("fish.cichlidmc", "dev.nytheria.compat.shaded.cichlidmc")
+
+    // tiny-json's TinyJson.fetch/fetchOrThrow read JSON from a URL (URLConnection). Nothing calls them, so they are
+    // removed from the shaded class; the rest of the class is unchanged.
+    doLast {
+        val jar = archiveFile.get().asFile
+        val target = "dev/nytheria/compat/shaded/cichlidmc/tinyjson/TinyJson.class"
+        val tmp = File(jar.parentFile, "${jar.name}.tmp")
+        var removed = 0
+        ZipFile(jar).use { zip ->
+            ZipOutputStream(tmp.outputStream().buffered()).use { zos ->
+                for (entry in zip.entries().asSequence()) {
+                    var bytes = if (entry.isDirectory) ByteArray(0) else zip.getInputStream(entry).use { it.readBytes() }
+                    if (entry.name == target) {
+                        val node = org.objectweb.asm.tree.ClassNode()
+                        org.objectweb.asm.ClassReader(bytes).accept(node, 0)
+                        removed = node.methods.count { it.name == "fetch" || it.name == "fetchOrThrow" }
+                        node.methods.removeIf { it.name == "fetch" || it.name == "fetchOrThrow" }
+                        bytes = org.objectweb.asm.ClassWriter(0).also { node.accept(it) }.toByteArray()
+                    }
+                    zos.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    zos.write(bytes)
+                    zos.closeEntry()
+                }
+            }
+        }
+        check(removed == 4) { "Expected 4 fetch methods in $target, found $removed" }
+        tmp.copyTo(jar, overwrite = true)
+        tmp.delete()
+    }
 }
 
 dependencies {
@@ -273,10 +312,9 @@ dependencies {
 
     // JiJ'd into main JAR alone
     //include("io.github.llamalad7:mixinextras-fabric:${property("mixinextras_version")}")
-    include("com.github.FabricCompatibilityLayers.CursedMixinExtensions:CursedMixinExtensions:${property("cursedmixinextensions_version")}")
+    // CursedMixinExtensions is nested by remapJar (nestedJars), see cursedMixinExtensionsJar
     // Fabric-ASM is nested by remapJar (nestedJars), see nytheriaCompatFabricAsmJar
     include("com.github.bawnorton.mixinsquared:mixinsquared-fabric:${rootProject.property("mixin_squared_version")}")
-    include("de.florianreuth:asmfabricloader:${property("asmfabricloader_version")}")
     include("com.moulberry:mixinconstraints:${rootProject.property("mixinconstraints_version")}") {
         exclude("org.spongepowered", "mixin")
     }
@@ -426,6 +464,7 @@ tasks {
 
     remapJar {
         nestedJars.from(nytheriaCompatFabricAsmJar)
+        nestedJars.from(cursedMixinExtensionsJar)
         nestedJars.from(portingLibs.map { stripPortingLibMixinExtras(it) })
     }
 

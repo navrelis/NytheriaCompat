@@ -40,9 +40,6 @@
         ],
         "mixinsquared": [
             "dev.nytheria.compat.loader.mixin.NytheriaCompatMixinCanceller"
-        ],
-        "afl:instrumentation": [
-            "dev.nytheria.compat.loader.asm.NytheriaCompatInstrumentationHandler"
         ]
     },
     "mixins": [
@@ -60,8 +57,7 @@
     "custom": {
         "nytheria_compat:access_transformer": [
             "META-INF/accesstransformer.cfg"
-        ],
-        "afl:classtransform": "nytheria_compat.classtransform.json"
+        ]
     },
     "breaks": {
         "quilt_loader": "*",

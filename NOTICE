@@ -31,11 +31,24 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 Porting Lib and other bundled libraries
 ---------------------------------------
 Porting Lib (Fabricators of Create) and the other libraries bundled in the jar (MixinSquared,
-Team Reborn Energy, ModMenu Badges Lib, Fabric-ASM, AsmFabricLoader, maven-artifact and the Maven libraries
+Team Reborn Energy, ModMenu Badges Lib, Fabric-ASM, maven-artifact and the Maven libraries
 listed in build.gradle.kts) are used under their own licences; see the licence files in their own jars and source
 repositories. The nested Porting Lib module jars are modified: they are repacked without the MixinExtras copy they
 nest, and their fabric.mod.json "jars" list is changed to match (stripPortingLibMixinExtras in build.gradle.kts;
 see docs/CHANGES.md). MixinExtras itself is not bundled; Fabric Loader provides it.
+
+CursedMixinExtensions
+---------------------
+CursedMixinExtensions 1.1.0 by CatCore (https://github.com/FabricCompatibilityLayers/CursedMixinExtensions) is
+dedicated to the public domain under CC0 1.0 (vendor/CursedMixinExtensions/LICENSE.txt). Its unchanged source is in
+vendor/CursedMixinExtensions and is built into the nested jar CursedMixinExtensions-1.1.0.jar.
+
+tiny-json
+---------
+tiny-json by CichlidMC (https://github.com/CichlidMC/tiny-json, MIT licence) is shaded and relocated into the jar. The
+shaded copy is modified: the unused TinyJson.fetch and fetchOrThrow methods are removed at build time (relocateCichlid
+in build.gradle.kts; see docs/CHANGES.md). Copyright (c) 2024 CichlidMC; the MIT permission notice is the same as the
+one reproduced above for Knit Loader.
 
 Mappings
 --------

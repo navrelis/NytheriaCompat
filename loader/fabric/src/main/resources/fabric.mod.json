@@ -10,10 +10,8 @@
     "license": "MIT",
     "icon": "assets/knit_loader/icon.png",
     "environment": "*",
-    "entrypoints": {
-        "afl:prePrePreLaunch": [
-            "xyz.bluspring.knit.loader.fabric.KnitEarlierInitializer"
-        ]
+    "languageAdapters": {
+        "knit": "xyz.bluspring.knit.loader.fabric.KnitEarlierInitializer"
     },
     "mixins": [
         "knit_loader.fabric.mixins.json"

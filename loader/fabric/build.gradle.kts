@@ -1,3 +1,8 @@
+/*
+ * Changed by the Nytheria Compat project on 2026-12-05; see docs/CHANGES.md.
+ * Based on Knit Loader by KiltMC (see VENDORED.md). Licensed under the MIT licence (loader/LICENSE).
+ */
+
 plugins {
     id("fabric-loom")// version "1.11-SNAPSHOT"
 }
@@ -24,7 +29,6 @@ dependencies {
     modImplementation ("net.fabricmc:fabric-language-kotlin:${rootProject.property("fabric_kotlin_version")}")
 
     // Cursed Fabric/Mixin stuff
-    include(modApi("de.florianreuth:asmfabricloader:${project.parent?.property("asmfabricloader_version")}")!!)
     include(implementation(annotationProcessor("com.github.bawnorton.mixinsquared:mixinsquared-fabric:${rootProject.property("mixin_squared_version")}")!!)!!)
 
     api(project(project.parent!!.path))
