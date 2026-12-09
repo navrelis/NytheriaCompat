@@ -7,11 +7,11 @@ These files came from upstream and were changed by the Nytheria Compat project, 
 - `compat/forge-config-api/src/main/resources/fabric.mod.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02
 - `compat/forge-config-api/src/main/resources/nytheria_compat_neo_config_compat.mixins.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02
 - `forge/src/main/resources/META-INF/accesstransformer.cfg` - changed by the Nytheria Compat project on 2026-11-01
-- `loader/fabric/src/main/resources/fabric.mod.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-12-05
+- `loader/fabric/src/main/resources/fabric.mod.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09
 - `src/gametest/resources/fabric.mod.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02
 - `src/main/resources/assets/nytheria_compat/icon.png` - changed by the Nytheria Compat project between 2026-09-29 and 2026-12-08
 - `src/main/resources/fabric.mod.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-12-05
-- `src/main/resources/nytheria_compat.mixins.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02
+- `src/main/resources/nytheria_compat.mixins.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09
 - `src/main/resources/nytheria_compat_neo_injects.mixins.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02
 - `src/main/resources/nytheria_compat_neo_modifications.mixins.json` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02
 - `src/main/resources/nytheria_compat_workaround_mappings.tiny` - changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02

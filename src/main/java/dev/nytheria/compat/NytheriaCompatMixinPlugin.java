@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -16,11 +16,11 @@ import com.moulberry.mixinconstraints.MixinConstraints;
 import com.moulberry.mixinconstraints.mixin.MixinConstraintsBootstrap;
 import cpw.mods.niofs.union.KiltUnionFileSystemHelper;
 import fr.catcore.cursedmixinextensions.CursedMixinExtensions;
-import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import dev.nytheria.compat.helpers.mixin.MixinExtensionHelper;
+import dev.nytheria.compat.loader.EarlyClassPath;
 import dev.nytheria.compat.loader.asm.EnumExtensionLoader;
 import dev.nytheria.compat.loader.mixin.modifications.NytheriaCompatMixinModifier;
 
@@ -34,6 +34,9 @@ public class NytheriaCompatMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void onLoad(String mixinPackage) {
         this.mixinPackage = mixinPackage;
+
+        // Nytheria Compat: before any config's mixin targets are read, see EarlyClassPath.
+        EarlyClassPath.INSTANCE.add();
 
         MixinExtrasBootstrap.init();
         MixinConstraintsBootstrap.init(mixinPackage);

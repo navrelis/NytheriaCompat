@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -7,7 +7,6 @@ package dev.nytheria.compat.util
 
 import cpw.mods.util.Lazy
 import net.fabricmc.loader.api.FabricLoader
-import net.fabricmc.loader.impl.launch.FabricLauncherBase
 import net.neoforged.fml.ModLoadingContext
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
@@ -23,8 +22,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.jar.JarFile
 
 object NytheriaCompatHelper {
-    val launcher = FabricLauncherBase.getLauncher()
-
     private var isForgeClassNodesCleared = false
 
     /**
@@ -369,7 +366,7 @@ object NytheriaCompatHelper {
     }
 
     private fun getPath(path: String): Path? {
-        val classUrl = launcher.targetClassLoader.getResource(path) ?: return null
+        val classUrl = NytheriaCompatHelper::class.java.classLoader.getResource(path) ?: return null
         val fullPath = classUrl.path.replace("/$path", "")
 
         return File(fullPath).toPath()

@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-08; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -18,9 +18,7 @@ import kotlinx.coroutines.stream.consumeAsFlow
 import kotlinx.coroutines.withContext
 import net.fabricmc.loader.api.FabricLoader
 import net.fabricmc.loader.api.metadata.ModOrigin
-import net.fabricmc.loader.impl.FabricLoaderImpl
-import net.fabricmc.loader.impl.ModContainerImpl
-import net.fabricmc.loader.impl.launch.FabricLauncherBase
+import xyz.bluspring.knit.loader.fabric.FabricModCode
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.Event
 import net.neoforged.fml.common.Mod
@@ -39,6 +37,7 @@ import org.apache.maven.artifact.versioning.DefaultArtifactVersion
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Type
 import org.spongepowered.asm.mixin.FabricUtil
+import org.spongepowered.asm.mixin.Mixins
 import dev.nytheria.compat.NytheriaCompat
 import dev.nytheria.compat.loader.asm.AccessTransformerLoader
 import dev.nytheria.compat.loader.asm.EnumExtensionLoader
@@ -167,10 +166,7 @@ class NytheriaCompatLoader : KnitModLoader<NeoForgeMod>(NytheriaCompat.MOD_ID, "
             if (container.origin.kind != ModOrigin.Kind.PATH)
                 continue
 
-            val metadata = (container as? ModContainerImpl)?.metadata ?: continue
-            val hasCode = metadata.entrypointKeys.isNotEmpty() || metadata.getMixinConfigs(env).isNotEmpty() ||
-                metadata.languageAdapterDefinitions.isNotEmpty()
-            if (!hasCode)
+            if (!FabricModCode.hasCode(container, env))
                 continue
 
             for (originPath in container.origin.paths) {
@@ -462,7 +458,7 @@ class NytheriaCompatLoader : KnitModLoader<NeoForgeMod>(NytheriaCompat.MOD_ID, "
         try {
             // Nytheria Compat: the helper adds Union to the JDK's list of file system providers, which is null until this first call.
             FileSystemProvider.installedProviders()
-            KiltUnionFileSystemHelper.directlyLoadIntoClassLoader(FabricLauncherBase.getLauncher().targetClassLoader)
+            KiltUnionFileSystemHelper.directlyLoadIntoClassLoader(NytheriaCompatLoader::class.java.classLoader)
         } catch (e: Throwable) {
             throw RuntimeException(e)
         }
@@ -501,6 +497,12 @@ class NytheriaCompatLoader : KnitModLoader<NeoForgeMod>(NytheriaCompat.MOD_ID, "
         return mods
     }
 
+    private fun launchArgument(name: String): String? {
+        val args = FabricLoader.getInstance().getLaunchArguments(false)
+        val index = args.indexOf("--$name")
+        return if (index >= 0 && index + 1 < args.size) args[index + 1] else null
+    }
+
     override fun preInitialize() {
         // DON'T TRY TO MAKE THIS USE "Environment.Keys".
         // OTHERWISE THE BUILD WILL FAIL.
@@ -510,9 +512,9 @@ class NytheriaCompatLoader : KnitModLoader<NeoForgeMod>(NytheriaCompat.MOD_ID, "
         environment.computePropertyIfAbsent(IEnvironment.Keys.VERSION.get()) { MC_VERSION.friendlyString }
         Launcher.INSTANCE.environment().computePropertyIfAbsent(IEnvironment.Keys.VERSION.get()) { MC_VERSION.friendlyString }
         environment.computePropertyIfAbsent(IEnvironment.Keys.GAMEDIR.get()) { FabricLoader.getInstance().gameDir }
-        environment.computePropertyIfAbsent(IEnvironment.Keys.ASSETSDIR.get()) { Path(FabricLoaderImpl.INSTANCE.gameProvider.arguments.getOrDefault("assetsDir", FabricLoader.getInstance().gameDir.absolutePathString())) }
+        environment.computePropertyIfAbsent(IEnvironment.Keys.ASSETSDIR.get()) { Path(launchArgument("assetsDir") ?: FabricLoader.getInstance().gameDir.absolutePathString()) }
         environment.computePropertyIfAbsent(IEnvironment.Keys.LAUNCHTARGET.get()) { FabricLoader.getInstance().environmentType.name.lowercase() }
-        environment.computePropertyIfAbsent(IEnvironment.Keys.UUID.get()) { FabricLoaderImpl.INSTANCE.gameProvider.arguments.getOrDefault("uuid", "00000000-00000000-00000000-00000000") }
+        environment.computePropertyIfAbsent(IEnvironment.Keys.UUID.get()) { launchArgument("uuid") ?: "00000000-00000000-00000000-00000000" }
         Environment.build(environment) // Use Nytheria Compat's environment
         FMLPaths.setup(environment) // jesus christ
 
@@ -623,6 +625,7 @@ class NytheriaCompatLoader : KnitModLoader<NeoForgeMod>(NytheriaCompat.MOD_ID, "
 
     private fun loadModsInternal() {
         NytheriaCompat.logger.info("Starting initialization of NeoForge mods...")
+        checkMixinConfigsSelected()
 
         // Needed by Twilight Forest
         FMLLoader.progressWindowTick = {}
@@ -662,6 +665,23 @@ class NytheriaCompatLoader : KnitModLoader<NeoForgeMod>(NytheriaCompat.MOD_ID, "
             exception.printStackTrace()
             KnitLoader.instance.displayError("Errors occurred while loading NeoForge mods!", exception)
         }
+    }
+
+    // Nytheria Compat: Knit adds the NeoForge mods' mixin configs at preLaunch. Mixin selects configs added after its first select only while no
+    //  mixin has been applied since (MixinProcessor.checkSelect: transformedCount == 0), otherwise never and without a word; a selected config
+    //  leaves Mixins.getConfigs(). The mods would then run without their mixins (Cataclysm: registry frozen in ModSounds), so stop here.
+    private fun checkMixinConfigsSelected() {
+        val waiting = Mixins.getConfigs().map { it.name }.toSet()
+        val unselected = mods.flatMap { it.definition.mixinConfigs }.filter { KnitLoader.instance.isValidEnvironment(it.environment) }
+            .map { it.config }.filter { it in waiting }
+        if (unselected.isEmpty())
+            return
+
+        val message = "Nytheria Compat: Mixin never applied the mixin configs ${unselected.joinToString(", ")} of the NeoForge mods. A mixin was " +
+            "applied to some class before Knit added these configs at preLaunch (for example a class loaded by another mod's preLaunch " +
+            "entrypoint or mixin plugin), and Mixin then ignores configs added later."
+        NytheriaCompat.logger.error(message)
+        KnitLoader.instance.displayError(message, IllegalStateException(message))
     }
 
     private fun readTransformers(mod: NeoForgeMod): List<ByteArray> {

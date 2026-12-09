@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Knit Loader by KiltMC (see VENDORED.md). Licensed under the MIT licence (loader/LICENSE).
  */
 
@@ -364,5 +364,10 @@ abstract class KnitLoader<C>(val nativeModLoaderName: String) {
 
         // The instance of Knit Loader that's being used, usually based on the native mod loader.
         lateinit var instance: KnitLoader<*>
+
+        // False until Knit's preLaunch entrypoint starts; Mixin prepares mod configs before that.
+        @JvmStatic
+        val isInitialized: Boolean
+            get() = ::instance.isInitialized
     }
 }

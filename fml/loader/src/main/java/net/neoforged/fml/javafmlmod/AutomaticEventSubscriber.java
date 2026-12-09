@@ -4,7 +4,7 @@
  */
 
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on FancyModLoader by NeoForged, as ported by KiltMC (see VENDORED.md). Licensed under the GNU LGPL 2.1.
  */
 
@@ -22,7 +22,6 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.impl.launch.FabricLauncherBase;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -60,7 +59,7 @@ public class AutomaticEventSubscriber {
             if (Objects.equals(mod.getModId(), modId) && sides.contains(FMLEnvironment.dist)) {
                 try {
                     LOGGER.debug(LOADING, "Scanning class {} for @SubscribeEvent-annotated methods", ad.clazz().getClassName());
-                    var clazz = Class.forName(ad.clazz().getClassName(), true, /*layer.getClassLoader()*/FabricLauncherBase.getLauncher().getTargetClassLoader()); // Nytheria Compat: No modules.
+                    var clazz = Class.forName(ad.clazz().getClassName(), true, /*layer.getClassLoader()*/AutomaticEventSubscriber.class.getClassLoader()); // Nytheria Compat: No modules.
 
                     var modBusListeners = new ArrayList<Method>();
                     var gameBusListeners = new ArrayList<Method>();

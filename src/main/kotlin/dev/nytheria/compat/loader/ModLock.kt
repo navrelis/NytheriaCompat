@@ -8,6 +8,10 @@ object ModLock {
     // NeoForge mods Nytheria Compat may load. Also the registry namespaces of dev.nytheria.compat.hook.Scope.
     @JvmField val ALLOWED_NEOFORGE_MODS = setOf("cataclysm", "astral_dimension", "lionfishapi", "curios")
 
+    // Enums those mods extend (enumextensions.json; intermediary names): Cataclysm's Rarity. Manningham Mills only transforms classes it
+    //  knows when Mixin first asks for its mixins, before Knit's preLaunch scan reads the extensions, so NytheriaCompatEarlyRiser names them.
+    val EXTENDED_ENUMS = setOf("net.minecraft.class_1814")
+
     // Fabric mods that must be present, any version. A group needs one of its ids; questbridge is the old id of nytheriaquests.
     //  An id counts as present when a loaded mod has it as its id or in its Fabric `provides` (like FabricLoader.isModLoaded), so a core mod
     //  renamed with its old id kept in `provides` stays accepted.

@@ -10,9 +10,17 @@
     "license": "MIT",
     "icon": "assets/knit_loader/icon.png",
     "environment": "*",
-    "languageAdapters": {
-        "knit": "xyz.bluspring.knit.loader.fabric.KnitEarlierInitializer"
+    "entrypoints": {
+        "preLaunch": [
+            "xyz.bluspring.knit.loader.fabric.KnitEarlierInitializer"
+        ]
     },
+    "provides": [
+        "cataclysm",
+        "astral_dimension",
+        "lionfishapi",
+        "curios"
+    ],
     "mixins": [
         "knit_loader.fabric.mixins.json"
     ],

@@ -15,6 +15,7 @@ import org.objectweb.asm.Type
 import org.objectweb.asm.tree.*
 import org.spongepowered.asm.util.Annotations
 import xyz.bluspring.fork.mm.api.ClassTinkerers
+import dev.nytheria.compat.loader.ModLock
 import dev.nytheria.compat.loader.mod.NeoForgeMod
 import dev.nytheria.compat.loader.remap.NytheriaCompatRemapper
 import java.nio.file.Files
@@ -108,6 +109,9 @@ object EnumExtensionLoader {
 
     fun applyEnumExtensions() {
         for (prototype in enumExtensions) {
+            // Nytheria Compat: an enum Manningham Mills was not told about in time would silently stay unextended.
+            check(prototype.enumName.replace('/', '.') in ModLock.EXTENDED_ENUMS) { "${prototype.owningMod} extends ${prototype.enumName}, which is not in ModLock.EXTENDED_ENUMS" }
+
             val descriptor = Type.getType(prototype.ctorDesc)
             val parameters = prototype.ctorParams
             if (parameters is EnumParameters.FieldReference) {

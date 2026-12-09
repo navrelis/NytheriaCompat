@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -10,6 +10,9 @@ import io.github.fabricators_of_create.porting_lib.event.client.TextureAtlasStit
 import io.github.fabricators_of_create.porting_lib.models.geometry.RegisterGeometryLoadersCallback
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry
+import net.minecraft.client.model.CowModel
+import dev.nytheria.compat.helpers.FieryCowLayer
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.minecraft.client.Minecraft
@@ -25,6 +28,9 @@ import dev.nytheria.compat.mixin.GeometryLoaderManagerAccessor
 class NytheriaCompatClient : ClientModInitializer {
     override fun onInitializeClient() {
         registerFabricEvents()
+
+        // Nytheria Compat: own copy of the vanilla cow layer for Astral Dimension's fiery cow (see FieryCowRendererMixin)
+        EntityModelLayerRegistry.registerModelLayer(FieryCowLayer.LAYER) { CowModel.createBodyLayer() }
 
         hasInitialized = true
     }

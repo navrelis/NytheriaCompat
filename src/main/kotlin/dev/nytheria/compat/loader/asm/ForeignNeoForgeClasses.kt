@@ -1,7 +1,7 @@
 package dev.nytheria.compat.loader.asm
 
 import net.fabricmc.loader.api.FabricLoader
-import net.fabricmc.loader.impl.launch.FabricLauncherBase
+import org.spongepowered.asm.service.MixinService
 import org.objectweb.asm.ClassReader
 import org.objectweb.asm.Opcodes
 import org.objectweb.asm.tree.ClassNode
@@ -57,8 +57,7 @@ object ForeignNeoForgeClasses {
 
     fun replaceForeignCopies() {
         val nytheria_compat = FabricLoader.getInstance().getModContainer(NytheriaCompat.MOD_ID).orElse(null) ?: return
-        val launcher = FabricLauncherBase.getLauncher()
-        val classLoader = launcher.targetClassLoader
+        val classLoader = ForeignNeoForgeClasses::class.java.classLoader
         val replaced = sortedSetOf<String>()
 
         for (className in CLASSES) {
@@ -74,7 +73,7 @@ object ForeignNeoForgeClasses {
 
             // Classes that are already loaded (fml.common.Mod, used while Nytheria Compat scans the NeoForge mods)
             // can't be a mixin target any more.
-            if (launcher.isClassLoaded(className.replace('/', '.'))) {
+            if (MixinService.getService().classTracker.isClassLoaded(className.replace('/', '.'))) {
                 if (members(found) != members(own))
                     NytheriaCompat.logger.warn("Nytheria Compat: a Fabric mod bundles a different copy of ${className.replace('/', '.')}, which was already loaded and can't be replaced with Nytheria Compat's")
                 continue

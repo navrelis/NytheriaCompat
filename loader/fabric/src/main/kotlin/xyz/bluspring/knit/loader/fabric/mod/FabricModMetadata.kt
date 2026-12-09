@@ -1,11 +1,12 @@
+/*
+ * Changed by the Nytheria Compat project on 2026-12-09; see docs/CHANGES.md.
+ * Based on Knit Loader by KiltMC (see VENDORED.md). Licensed under the MIT licence (loader/LICENSE).
+ */
+
 package xyz.bluspring.knit.loader.fabric.mod
 
-import net.fabricmc.api.EnvType
 import net.fabricmc.loader.api.Version
 import net.fabricmc.loader.api.metadata.*
-import net.fabricmc.loader.impl.metadata.EntrypointMetadata
-import net.fabricmc.loader.impl.metadata.LoaderModMetadata
-import net.fabricmc.loader.impl.metadata.NestedJarEntry
 import xyz.bluspring.knit.loader.KnitModLoader
 import xyz.bluspring.knit.loader.fabric.mod.metadata.CustomStringValue
 import xyz.bluspring.knit.loader.fabric.mod.metadata.toMetadataValue
@@ -13,7 +14,7 @@ import xyz.bluspring.knit.loader.mod.ModDefinition
 import java.util.*
 import xyz.bluspring.knit.loader.mod.ModEnvironment as KnitModEnvironment
 
-class FabricModMetadata(private val definition: ModDefinition, private val loader: KnitModLoader<*>) : ModMetadata, LoaderModMetadata {
+class FabricModMetadata(private val definition: ModDefinition, private val loader: KnitModLoader<*>) : ModMetadata {
     private val customValues = mutableMapOf<String, CustomValue>(
         "name" to CustomStringValue(definition.displayName),
         "description" to CustomStringValue(definition.description),
@@ -123,60 +124,5 @@ class FabricModMetadata(private val definition: ModDefinition, private val loade
 
     override fun containsCustomElement(key: String): Boolean {
         return customValues.containsKey(key)
-    }
-
-    override fun loadsInEnvironment(type: EnvType?): Boolean {
-        return when (type) {
-            null -> definition.environment == KnitModEnvironment.BOTH
-            EnvType.CLIENT -> definition.environment.supportsClient()
-            EnvType.SERVER -> definition.environment.supportsServer()
-        }
-    }
-
-    override fun getEntrypoints(type: String?): MutableList<EntrypointMetadata> {
-        return mutableListOf()
-    }
-
-    override fun getEntrypointKeys(): MutableCollection<String> {
-        return mutableListOf()
-    }
-
-    override fun getSchemaVersion(): Int {
-        return 1
-    }
-
-    override fun getLanguageAdapterDefinitions(): MutableMap<String, String> {
-        return mutableMapOf()
-    }
-
-    override fun getJars(): MutableCollection<NestedJarEntry> {
-        return mutableListOf()
-    }
-
-    override fun getMixinConfigs(type: EnvType?): MutableCollection<String> {
-        return definition.mixinConfigs.filter {
-            (type == null && it.environment == KnitModEnvironment.BOTH)
-                || (type == EnvType.CLIENT && it.environment.supportsClient())
-                || (type == EnvType.SERVER && it.environment.supportsServer())
-        }
-            .map { it.config }
-            .toMutableList()
-    }
-
-    override fun getClassTweaker(): String? {
-        return null
-    }
-
-    override fun getOldInitializers(): MutableCollection<String> {
-        return mutableListOf()
-    }
-
-    override fun emitFormatWarnings() {
-    }
-
-    override fun setVersion(version: Version?) {
-    }
-
-    override fun setDependencies(dependencies: MutableCollection<ModDependency>?) {
     }
 }

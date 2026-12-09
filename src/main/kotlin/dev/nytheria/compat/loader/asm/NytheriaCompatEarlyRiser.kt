@@ -20,6 +20,7 @@ import org.objectweb.asm.tree.MethodNode
 import org.objectweb.asm.tree.VarInsnNode
 import xyz.bluspring.fork.mm.api.ClassTinkerers
 import dev.nytheria.compat.NytheriaCompat
+import dev.nytheria.compat.loader.ModLock
 import dev.nytheria.compat.loader.remap.fixers.AnnotationWorkaroundFixer
 import dev.nytheria.compat.loader.remap.fixers.EnvironmentRemapper
 import dev.nytheria.compat.loader.remap.fixers.EventClassVisibilityFixer
@@ -57,6 +58,11 @@ class NytheriaCompatEarlyRiser : Runnable {
 
         val mappingResolver = FabricLoader.getInstance().mappingResolver
         val namespace = "intermediary"
+
+        // Nytheria Compat: Manningham Mills makes its mixins only for classes it knows now; the NeoForge mods' enum extensions are read
+        //  later, in Knit's preLaunch scan, and added to these transformations then (EnumExtensionLoader.applyEnumExtensions).
+        for (enumClass in ModLock.EXTENDED_ENUMS)
+            ClassTinkerers.addTransformation(mappingResolver.mapClassName(namespace, enumClass)) {}
 
         // i haven't created a way to replace the abstracted methods yet, so this will do.
         // Nytheria Compat: BakedModel is a client class, on a server there is nothing to transform and Mixin would warn about the target.

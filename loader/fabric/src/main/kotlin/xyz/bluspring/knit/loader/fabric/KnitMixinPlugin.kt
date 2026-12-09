@@ -1,17 +1,16 @@
+/*
+ * Changed by the Nytheria Compat project between 2026-12-05 and 2026-12-09; see docs/CHANGES.md.
+ * Based on Knit Loader by KiltMC (see VENDORED.md). Licensed under the MIT licence (loader/LICENSE).
+ */
+
 package xyz.bluspring.knit.loader.fabric
 
-import com.llamalad7.mixinextras.utils.MixinInternals
 import org.objectweb.asm.tree.ClassNode
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo
-import xyz.bluspring.knit.loader.KnitLoader
 
 class KnitMixinPlugin : IMixinConfigPlugin {
     override fun onLoad(mixinPackage: String?) {
-        KnitLoader.logger.info("Injecting loaded Knit mods into Fabric...")
-        KnitLoader.instance.injectModsToLoader()
-
-        MixinInternals.registerExtension(KnitMixinExtension())
     }
 
     override fun getRefMapperConfig(): String? {

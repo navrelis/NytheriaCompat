@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-05; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -390,6 +390,7 @@ dependencies {
     // Knit Loader
     api(project(":loader"))
     runtimeOnly(project(":loader:fabric", configuration = "namedElements"))
+    compileOnly(project(":loader:fabric", configuration = "namedElements"))
     include(project(":loader:fabric")) {
         isTransitive = false
     }

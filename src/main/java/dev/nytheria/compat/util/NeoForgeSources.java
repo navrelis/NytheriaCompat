@@ -135,8 +135,8 @@ public final class NeoForgeSources {
     }
 
     /**
-     * The mod ids of the NeoForge mods Nytheria Compat runs. Knit fills Nytheria Compat's mod list during Fabric's language adapter
-     * stage ({@code KnitEarlierInitializer}, before any game class is loaded) and the list is final once Nytheria Compat has
+     * The mod ids of the NeoForge mods Nytheria Compat runs. Knit fills Nytheria Compat's mod list in its preLaunch
+     * entrypoint ({@code KnitEarlierInitializer}, before Minecraft starts) and the list is final once Nytheria Compat has
      * sorted it in {@code finishModScanning}; packs are only read long after that. Only a list that contains the
      * built-in {@code neoforge} mod (created in the same step as every other NeoForge mod) is cached, so an early or
      * failed call is never kept for the session.

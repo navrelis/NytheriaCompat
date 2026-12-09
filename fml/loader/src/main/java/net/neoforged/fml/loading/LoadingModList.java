@@ -4,7 +4,7 @@
  */
 
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-11-02; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on FancyModLoader by NeoForged, as ported by KiltMC (see VENDORED.md). Licensed under the GNU LGPL 2.1.
  */
 
@@ -31,6 +31,7 @@ import net.neoforged.neoforgespi.language.IModInfo;
 import org.slf4j.Logger;
 import dev.nytheria.compat.NytheriaCompat;
 import dev.nytheria.compat.loader.mod.fabric.FabricModFileInfoWrapper;
+import xyz.bluspring.knit.loader.KnitLoader;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -113,7 +114,8 @@ public class LoadingModList {
     }
 
     public ModFileInfo getModFileById(String modid) {
-        var nytheriaCompatMod = NytheriaCompat.Companion.getLoader().getMod(modid);
+        // Nytheria Compat: Mixin configs (MixinConstraints) ask before Knit's preLaunch scan; until then only Fabric mods are known.
+        var nytheriaCompatMod = KnitLoader.isInitialized() ? NytheriaCompat.Companion.getLoader().getMod(modid) : null;
 
         if (nytheriaCompatMod == null) {
             var existingMod = FabricLoader.getInstance().getModContainer(modid);

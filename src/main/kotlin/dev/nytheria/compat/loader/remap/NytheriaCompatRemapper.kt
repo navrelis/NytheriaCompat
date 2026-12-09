@@ -1,5 +1,5 @@
 /*
- * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-01; see docs/CHANGES.md.
+ * Changed by the Nytheria Compat project between 2026-09-29 and 2026-12-09; see docs/CHANGES.md.
  * Based on Kilt by KiltMC (https://github.com/KiltMC/Kilt). Licensed under the GNU LGPL 2.1.
  */
 
@@ -17,12 +17,10 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.stream.consumeAsFlow
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import net.fabricmc.loader.api.FabricLoader
 import net.fabricmc.loader.api.MappingResolver
-import net.fabricmc.loader.impl.game.GameProviderHelper
-import net.fabricmc.loader.impl.launch.FabricLauncherBase
-import net.fabricmc.loader.impl.launch.MappingConfiguration
-import net.fabricmc.loader.impl.util.SystemProperties
 import net.fabricmc.mapping.tree.TinyMappingFactory
 import net.minecraftforge.fart.api.ClassProvider
 import net.minecraftforge.fart.internal.EnhancedClassRemapper
@@ -101,7 +99,7 @@ object NytheriaCompatRemapper {
     private val runsOnIntermediary = forceProductionRemap || FabricLoader.getInstance().mappingResolver.currentRuntimeNamespace == "intermediary"
 
     // Nytheria Compat: only the development environment needs Fabric's own mappings, so don't parse them on every production start.
-    val fabricMappings: INamedMappingFile by lazy { MappingConfiguration::class.java.classLoader.getResourceAsStream("mappings/mappings.tiny")!!.use { INamedMappingFile.load(it) } }
+    val fabricMappings: INamedMappingFile by lazy { FabricLoader::class.java.classLoader.getResourceAsStream("mappings/mappings.tiny")!!.use { INamedMappingFile.load(it) } }
 
     // Nytheria Compat: moj -> intermediary class names, see ClassNameTable.
     private val classNames by lazy {
@@ -265,8 +263,27 @@ object NytheriaCompatRemapper {
      * Nytheria Compat: a remapped jar is known by the size and modification time of its mod jar. A file name is either exactly what the
      * current mods expect or stale, so no mod ID has to be parsed out of it (`foo` used to claim the files of `foo_bar`).
      */
-    private fun remappedJarName(mod: ModDefinition): String {
-        return "${mod.id}_${REMAPPER_VERSION}_${mod.path.fileSize()}_${mod.path.getLastModifiedTime().toMillis()}.jar"
+    private fun remappedJarName(mod: ModDefinition): String = remappedJarName(mod.id, mod.path)
+
+    internal fun remappedJarName(modId: String, jar: Path): String {
+        return "${modId}_${REMAPPER_VERSION}_${jar.fileSize()}_${jar.getLastModifiedTime().toMillis()}.jar"
+    }
+
+    /**
+     * Nytheria Compat: where remapping does its file and class work, [Dispatchers.IO] unless [remapModsOnThisThread] runs. That one is
+     * called on the thread that holds Mixin's transformer lock: a class loaded on any other thread would wait for that lock while this
+     * thread waits for the other one (the deadlock of 2026-12-05), so every coroutine stays on the calling thread's event loop.
+     */
+    @Volatile
+    private var io: CoroutineContext = Dispatchers.IO
+
+    fun remapModsOnThisThread(modLoadingQueue: Collection<ModDefinition>, remappedModsDir: Path) {
+        io = EmptyCoroutineContext
+        try {
+            runBlocking { remapMods(modLoadingQueue, remappedModsDir) }
+        } finally {
+            io = Dispatchers.IO
+        }
     }
 
     private fun deleteStaleJars(expectedNames: Set<String>) {
@@ -333,7 +350,7 @@ object NytheriaCompatRemapper {
 
             // Make a temporary file, so if any errors occur in remapping, we don't end up with a broken state.
             val tempModifiedJarFile = modifiedJarFile.resolveSibling("${modifiedJarFile.name}.tmp")
-            val jar = withContext(Dispatchers.IO) { JarFile(file.toFile()) }
+            val jar = withContext(io) { JarFile(file.toFile()) }
 
             // Nytheria Compat: the new jar is written in one go at the end, see RemappedJarWriter. Changed entries are kept until then,
             //  all others are read from the mod jar while writing.
@@ -389,7 +406,7 @@ object NytheriaCompatRemapper {
                 }
             }
 
-            withContext(Dispatchers.IO) {
+            withContext(io) {
                 val seen = HashSet<String>()
                 jar.stream().consumeAsFlow().collect { entry ->
                     // Ars Nouveau's jar has duplicate entries. wtf?????
@@ -546,7 +563,7 @@ object NytheriaCompatRemapper {
                 changedEntries[entry.name] = gson.toJson(json).toByteArray(Charsets.UTF_8)
             }
 
-            withContext(Dispatchers.IO) {
+            withContext(io) {
                 val output = tempModifiedJarFile.outputStream(StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE).buffered()
                 RemappedJarWriter.write(output, changedEntries.keys + unchangedEntries.keys) { name ->
                     changedEntries[name] ?: jar.getInputStream(unchangedEntries[name]).use { it.readAllBytes() }
@@ -615,15 +632,6 @@ object NytheriaCompatRemapper {
     val gameFile by lazy { getMCGameFile() }
 
 
-    private fun getDeobfJarDir(gameDir: Path, gameId: String, gameVersion: String): Path {
-        return GameProviderHelper::class.java
-            .getDeclaredMethod("getDeobfJarDir", Path::class.java, String::class.java, String::class.java)
-            .apply {
-                isAccessible = true
-            }
-            .invoke(null, gameDir, gameId, gameVersion) as Path
-    }
-
     private fun getMCGameFile(): Path? {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment) {
             // broken on servers.
@@ -642,19 +650,15 @@ object NytheriaCompatRemapper {
             //if (inputGameJar is Path)
             //return inputGameJar.toFile()
 
-            // This is our best bet towards getting the Intermediary JAR.
-            val deobfJar =
-                getDeobfJarDir(
-                    FabricLoader.getInstance().gameDir,
-                    "minecraft",
-                    NytheriaCompatLoader.MC_VERSION.friendlyString
-                ) / "${FabricLoader.getInstance().environmentType.name.lowercase()}-${FabricLoader.getInstance().mappingResolver.currentRuntimeNamespace}.jar"
+            // The "minecraft" container's paths are the intermediary game jar(s).
+            val deobfJar = FabricLoader.getInstance().getModContainer("minecraft").orElse(null)?.origin?.paths
+                ?.firstOrNull { it.exists() && it.fileName.toString().endsWith("-${FabricLoader.getInstance().mappingResolver.currentRuntimeNamespace}.jar") }
 
-            if (deobfJar.exists())
+            if (deobfJar != null)
                 return deobfJar
         } else {
             // TODO: is there a better way of doing this?
-            val possibleMcGameJar = FabricLauncherBase.getLauncher().classPath.firstOrNull { path ->
+            val possibleMcGameJar = FabricLoader.getInstance().getModContainer("minecraft").orElse(null)?.origin?.paths?.firstOrNull { path ->
                 val str = path.absolutePathString()
                 str.contains("net") && str.contains("minecraft") && str.contains("-loom.mappings.") && str.contains("minecraft-merged-")
             }
@@ -674,10 +678,10 @@ object NytheriaCompatRemapper {
             )
         else
             mutableListOf<Path>().apply {
-                val remapClasspathFile = System.getProperty(SystemProperties.REMAP_CLASSPATH_FILE)
+                val remapClasspathFile = System.getProperty("fabric.remapClasspathFile")
                     ?: throw RuntimeException("No remapClasspathFile provided")
 
-                val content = withContext(Dispatchers.IO) { Path(remapClasspathFile).readText() }
+                val content = withContext(io) { Path(remapClasspathFile).readText() }
 
                 this.addAll(
                     content.split(File.pathSeparator.toRegex())
@@ -717,14 +721,14 @@ object NytheriaCompatRemapper {
         }.build()
         val mojRemapper = EnhancedRemapper(classProvider, mappingFile, logConsumer)
 
-        val gameJar = withContext(Dispatchers.IO) { JarFile(gameFile.toFile()) }
+        val gameJar = withContext(io) { JarFile(gameFile.toFile()) }
         runCatching { tempMojFile.createFile() }
 
         tempMojFile.outputStream().use { outputStream ->
-            withContext(Dispatchers.IO) { JarOutputStream(outputStream) }.use { outputJar ->
+            withContext(io) { JarOutputStream(outputStream) }.use { outputJar ->
                 // Nytheria Compat: remap the classes concurrently, like remapMod does (this was ~7 s on one thread). The entry order of
                 //  this jar doesn't matter, it is only ever read as a class library through FART's ClassProvider.
-                gameJar.stream().consumeAsFlow().flowOn(Dispatchers.IO).concurrent()
+                gameJar.stream().consumeAsFlow().flowOn(io).concurrent()
                     .collect { entry ->
                         if (entry.name.endsWith(".class")) {
                             val classReader = gameJar.getInputStream(entry).use { ClassReader(it) }
